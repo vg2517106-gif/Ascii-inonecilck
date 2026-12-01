@@ -1,0 +1,782 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Living Code Portrait</title>
+<style>
+  :root{--fg:#eef2ff;--mut:#9aa3b8;--line:rgba(255,255,255,.16);--bg:#050505}
+  html,body{margin:0;height:100%;background:var(--bg);overflow:hidden}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--fg);-webkit-tap-highlight-color:transparent}
+  canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  input[type=file]{display:none}
+  button,select{font:inherit}
+
+  /* intro */
+  .pick{display:inline-flex;align-items:center;gap:.6rem;padding:.85rem 1.3rem;border-radius:999px;
+    background:#f2f6ff;color:#0a0a0f;font-weight:600;font-size:1rem;cursor:pointer;border:0}
+  .pick:active{transform:scale(.98)}
+  #intro{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:1rem;text-align:center;padding:0 16px;transition:opacity .5s;z-index:3}
+  #intro h1{font-size:clamp(1.5rem,5vw,2.4rem);margin:0;letter-spacing:-.02em;font-weight:650}
+  #intro p{margin:0;color:var(--mut);max-width:34ch;line-height:1.5}
+
+  /* settings: chhota button + panel */
+  #gear{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));
+    width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:rgba(14,14,20,.7);color:#fff;
+    font-size:22px;display:none;align-items:center;justify-content:center;backdrop-filter:blur(10px);cursor:pointer;z-index:5}
+  body.ready #gear{display:flex}
+  body.open #gear,body.rec #gear{display:none}
+  #panel{position:fixed;right:max(12px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));
+    width:min(330px,calc(100vw - 24px));max-height:min(60vh,500px);overflow:auto;overscroll-behavior:contain;
+    background:rgba(14,14,20,.84);backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:18px;
+    padding:12px 14px;display:none;flex-direction:column;gap:8px;font-size:.84rem;z-index:5;transition:opacity .15s}
+  body.open #panel{display:flex}
+  body.rec #panel{display:none}
+  #panel.ghost{opacity:.28}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .top b{font-weight:600}
+  .ghostbtn{background:transparent;color:var(--fg);border:1px solid var(--line);border-radius:999px;
+    padding:.4rem .85rem;font-size:.8rem;cursor:pointer;display:inline-block}
+  .r{display:grid;grid-template-columns:96px 1fr 32px;align-items:center;gap:8px;color:var(--mut)}
+  .r output{text-align:right;font-variant-numeric:tabular-nums}
+  input[type=range]{width:100%;accent-color:#cfe0ff;height:26px;margin:0}
+  .line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .dots{display:flex;gap:9px;align-items:center;color:var(--mut)}
+  .dot{width:26px;height:26px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0}
+  .dot.on{border-color:#fff}
+  label.chk{display:flex;gap:7px;align-items:center;color:var(--mut)}
+  .seg{display:flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+  .seg button{background:transparent;color:var(--mut);border:0;padding:.4rem .8rem;font-size:.8rem;cursor:pointer}
+  .seg button.on{background:#f2f6ff;color:#0a0a0f;font-weight:600}
+  .primary{background:#f2f6ff;color:#0a0a0f;font-weight:600;border-radius:999px;border:0;padding:.7rem 1.1rem;
+    font-size:.92rem;cursor:pointer;width:100%}
+  select{background:rgba(255,255,255,.08);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:.4rem .5rem;font-size:.8rem}
+  select option{color:#000}
+  .reccard{display:flex;flex-direction:column;gap:8px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  .revcard{display:flex;flex-direction:column;gap:6px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+  .revcard select{flex:1;min-width:0}
+  .note{color:var(--mut);font-size:.74rem;line-height:1.4}
+
+  /* recording */
+  #count{position:fixed;inset:0;display:none;align-items:center;justify-content:center;font-size:30vmin;font-weight:700;
+    color:rgba(255,255,255,.9);z-index:8;pointer-events:none}
+  #rec{position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:none;align-items:center;gap:12px;
+    background:rgba(14,14,20,.8);border:1px solid var(--line);border-radius:999px;padding:.45rem .5rem .45rem 1rem;z-index:9;font-size:.9rem}
+  body.recording #rec{display:flex}
+  #rec i{width:10px;height:10px;border-radius:50%;background:#ff4d4d;animation:bl 1s infinite}
+  @keyframes bl{50%{opacity:.25}}
+  #rec button{background:#fff;color:#000;border:0;border-radius:999px;padding:.4rem .9rem;font-weight:600;cursor:pointer}
+  #done{position:fixed;inset:0;background:rgba(5,5,5,.96);display:none;flex-direction:column;align-items:center;justify-content:center;
+    gap:14px;z-index:10;padding:16px;box-sizing:border-box}
+  body.finished #done{display:flex}
+  #done video{max-width:100%;max-height:68vh;border-radius:12px;background:#000}
+  #done .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  #done .row button{width:auto;padding:.7rem 1.2rem}
+  #done .ghostbtn{padding:.7rem 1.2rem;font-size:.92rem}
+  #done p{margin:0;color:var(--mut);font-size:.8rem;text-align:center;max-width:40ch}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="intro">
+  <h1>Living Code Portrait</h1>
+  <p>Apni photo choose karo. Wo code ke words se bani, jhilmilati portrait ban jayegi.</p>
+  <label class="pick">📷 Apni photo choose karo<input type="file" id="file" accept="image/*"></label>
+  <p style="font-size:.8rem">Photo tumhare device par hi rehti hai, kahin upload nahi hoti.</p>
+</div>
+
+<button id="gear" aria-label="Settings">⚙</button>
+
+<div id="panel">
+  <div class="top">
+    <b>Settings</b>
+    <span>
+      <label class="ghostbtn">Photo badlo<input type="file" id="file2" accept="image/*"></label>
+      <button class="ghostbtn" id="close">✕ Chhupao</button>
+    </span>
+  </div>
+
+  <div class="reccard">
+    <button class="primary" id="recbtn">🎥 Video record karo</button>
+    <div class="line">
+      <select id="rfmt" aria-label="format">
+        <option value="v">Vertical 9:16 (Reels)</option>
+        <option value="q">Square 1:1</option>
+        <option value="f">Poori screen</option>
+      </select>
+      <select id="rsec" aria-label="time">
+        <option value="5">5 sec</option>
+        <option value="10">10 sec</option>
+        <option value="15" selected>15 sec</option>
+        <option value="30">30 sec</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="revcard">
+    <div class="line">
+      <select id="rmode" aria-label="reveal">
+        <option value="0">Reveal: Particles ud kar judte hain</option>
+        <option value="1">Reveal: Upar se neeche</option>
+        <option value="2">Reveal: Neeche se upar</option>
+        <option value="3">Reveal: Beech se phailta hua</option>
+        <option value="4">Reveal: Left se right</option>
+        <option value="5">Reveal: Code rain (Matrix)</option>
+        <option value="6">Reveal: Type hote hue</option>
+        <option value="7">Reveal: Scan line</option>
+        <option value="8">Reveal: Random dots</option>
+        <option value="9">Reveal: Bahar se ud kar</option>
+      </select>
+      <button class="ghostbtn" id="replay">▶ Dekho</button>
+    </div>
+    <div class="r"><span>Reveal speed</span><input type="range" id="rspeed" min="50" max="200" value="100"><output id="o8">100</output></div>
+  </div>
+
+  <div class="line">
+    <div class="seg" id="style">
+      <button data-s="code" class="on">Code words</button>
+      <button data-s="ascii">ASCII</button>
+    </div>
+    <label class="chk"><input type="checkbox" id="wall"> Peeche code</label>
+  </div>
+
+  <div class="r"><span>Zoom (chehra)</span><input type="range" id="zoom" min="100" max="300" value="100"><output id="o0">1.0</output></div>
+  <div class="r"><span>Upar / Neeche</span><input type="range" id="py" min="-100" max="100" value="-30"><output id="o5">-30</output></div>
+  <div class="r"><span>Left / Right</span><input type="range" id="px" min="-100" max="100" value="0"><output id="o6">0</output></div>
+  <div class="r"><span>Detail</span><input type="range" id="detail" min="100" max="360" value="220"><output id="o1">220</output></div>
+  <div class="r"><span>Sir ka follow</span><input type="range" id="follow" min="0" max="100" value="60"><output id="o7">60</output></div>
+  <div class="r"><span>Sharpness</span><input type="range" id="sharp" min="0" max="100" value="60"><output id="o4">60</output></div>
+  <div class="r"><span>Contrast</span><input type="range" id="contrast" min="0" max="100" value="60"><output id="o2">60</output></div>
+  <div class="r"><span>Background</span><input type="range" id="vig" min="0" max="100" value="75"><output id="o3">75</output></div>
+  <div class="line">
+    <label class="chk"><input type="checkbox" id="invert"> Invert</label>
+    <div class="dots">Colour
+      <button class="dot on" data-i="0" style="background:#f2f6ff" aria-label="white"></button>
+      <button class="dot" data-i="1" style="background:#7dffa8" aria-label="green"></button>
+      <button class="dot" data-i="2" style="background:#ffc46b" aria-label="amber"></button>
+      <button class="dot" data-i="3" style="background:#ff9ccf" aria-label="pink"></button>
+      <button class="dot" data-i="4" style="background:conic-gradient(#ff5f6d,#ffc371,#7dffa8,#5fc3ff,#b388ff,#ff5f6d)" aria-label="photo colours" title="Photo ke asli rang"></button>
+    </div>
+  </div>
+  <div class="note">Pehle Zoom aur Upar/Neeche se chehra frame mein bada karo. Slider pakadoge to panel halka ho jata hai. Ungli ya mouse phirao: sir us taraf move karega. Tap karo: ripple.</div>
+</div>
+
+<div id="count"></div>
+<div id="rec"><i></i><span id="rect">0:00</span><button id="recstop">■ Stop</button></div>
+<div id="done">
+  <video id="pv" controls playsinline loop autoplay muted></video>
+  <div class="row">
+    <button class="primary" id="save">⬇ Video save karo</button>
+    <button class="ghostbtn" id="share" style="display:none">Share</button>
+    <button class="ghostbtn" id="again">Dobara record</button>
+    <button class="ghostbtn" id="back">Wapas</button>
+  </div>
+  <p id="doneinfo"></p>
+</div>
+
+<script>
+/* ===========================================================
+   CODE TEXT: portrait isi ke tukdon se banta hai
+   =========================================================== */
+var CODE_TEXT = [
+  "const portrait=document.querySelector('#hero');",
+  "function render(frame){ctx.clearRect(0,0,w,h);for(let i=0;i<cells.length;i++){draw(cells[i]);}}",
+  "import numpy as np;from PIL import Image;img=Image.open('me.jpg').convert('L')",
+  "<div class=\"card\"><h1>Hello World</h1><p>made with code</p></div>",
+  "export default async function main(){const res=await fetch('/api/face');return res.json();}",
+  "for(int i=0;i<n;i++){sum+=a[i]*b[i];if(sum>255)sum=255;}",
+  "def blur(src,r):return [[sum(row[x-r:x+r])/(2*r+1) for x in range(len(row))] for row in src]",
+  "git commit -m 'add living portrait';git push origin main;npm run build&&npm start",
+  ".hero{display:flex;align-items:center;justify-content:center;background:#050505;color:#fff}",
+  "let t=performance.now();requestAnimationFrame(loop);window.addEventListener('resize',layout);",
+  "SELECT name,age FROM users WHERE id=42 ORDER BY created_at DESC LIMIT 10;",
+  "if(!user){throw new Error('not found');}else{console.log(`hi ${user.name}`);}",
+  "const cols=Math.floor(w/cw),rows=Math.floor(h/ch);let grid=new Uint8Array(cols*rows);",
+  "class Particle{constructor(x,y){this.x=x;this.y=y;this.vx=0;this.vy=0;}update(dt){this.x+=this.vx*dt;}}",
+  "while(true){data=sock.recv(1024);if(not data):break;buf+=data.decode('utf-8')}",
+  "arr.map(x=>x*2).filter(Boolean).reduce((a,b)=>a+b,0);setTimeout(()=>done(),1000);",
+  "<script src=\"app.js\"><\/script><link rel=\"stylesheet\" href=\"styles.css\">",
+  "@media(max-width:600px){.grid{grid-template-columns:repeat(2,1fr);gap:8px;}}",
+  "try{await db.connect();}catch(err){console.error(err);process.exit(1);}finally{db.close();}",
+  "const ease=t=>t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;ctx.drawImage(atlas,sx,sy,w,h,dx,dy,w,h);",
+  "return new Promise((resolve,reject)=>{img.onload=()=>resolve(img);img.onerror=reject;});",
+  "int main(){printf(\"hello\\n\");return 0;}#include<stdio.h>#define MAX 100",
+  "useEffect(()=>{setCount(c=>c+1);},[props.value]);const [state,setState]=useState(null);",
+  "SELECT*FROM faces JOIN eyes ON faces.id=eyes.face_id;UPDATE faces SET smile=1;"
+].join('').replace(/\s+/g,'');
+
+/* ===========================================================
+   ENGINE: photo ka data setData() se aata hai
+   =========================================================== */
+function createPortrait(canvas){
+  var ctx = canvas.getContext('2d');
+  var RAMP = ' .:=*#@';
+  var COLORS = ['#f2f6ff','#7dffa8','#ffc46b','#ff9ccf'];   // theme 4 = photo ke asli rang
+  var TIERS_A = [0.5, 0.72, 0.9, 1], TIERS_C = [0.2, 0.3, 0.42, 0.55, 0.68, 0.8, 0.9, 1];
+  var ASPECT = 1.8, S = 1.5;
+  // code ke alphabet
+  var AL = '', amap = {}, ci0;
+  for(ci0=0; ci0<CODE_TEXT.length; ci0++){ var c0 = CODE_TEXT[ci0]; if(amap[c0]===undefined){ AL += c0; amap[c0] = AL.length; } }
+  var CL = CODE_TEXT.length;
+  // har character kitna "mota" hai (ink density): chamakdaar hisson mein mote, dark mein patle characters
+  var dens = [0], dLo = 0, dHi = 1;
+  (function(){
+    var c = document.createElement('canvas'); c.width = c.height = 40;
+    var g = c.getContext('2d',{willReadFrequently:true}), mx = 1, i, q;
+    g.font = 'bold 30px "SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace';
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff';
+    for(i=0;i<AL.length;i++){
+      g.clearRect(0,0,40,40); g.fillText(AL[i],20,22);
+      var d = g.getImageData(0,0,40,40).data, sm = 0;
+      for(q=3;q<d.length;q+=4) sm += d[q];
+      dens.push(sm); if(sm>mx) mx = sm;
+    }
+    for(i=1;i<dens.length;i++) dens[i] /= mx;
+    var sorted = dens.slice(1).sort(function(a,b){return a-b;});
+    dLo = sorted[Math.floor(sorted.length*0.08)]; dHi = sorted[Math.floor(sorted.length*0.92)];
+  })();
+
+  var cols=0, rows=0, v=null, hs=null, hs2=null, gidx=null, theme=0, follow=0.6, style='code', wall=false;
+  var pal=null, ci=null, act=null, ax=null, ay=null, wHead=null;
+  var W=0, H=0, dpr=1, cw=0, ch=0, offX=0, offY=0, atlas=null, atlasKey='', P=1, GL=RAMP, TI=TIERS_C;
+  var t0=performance.now(), last=0;
+  var ptr = {x:-1e4, y:-1e4, sx:-1e4, sy:-1e4, psx:0, psy:0, spd:0, lastMove:-1e9};
+  var h1 = {x:0, y:0}, h2 = {x:0, y:0};
+  var ripples = [], queue = [], rowShift = null, lastGhostRipple = -1;
+  var minGap = 0, costEma = 6, onFrame = null;
+  // reveal ke tarike: [naam, kitne sec, kitni sharp edge]
+  var REV = [[3.2,5],[3,6],[3,6],[3.2,6],[3,6],[4,8],[5,30],[3,14],[3,6],[3.2,5]];
+  var revMode = 0, revSpeed = 1, thr = null;
+  function computeTh(){
+    if(!hs) return;
+    var N = cols*rows, ccx = cols/2, ccy = rows*0.4, maxd = Math.sqrt(ccx*ccx+Math.pow(rows*0.6*ASPECT,2)), x, y;
+    thr = new Float32Array(N);
+    for(y=0;y<rows;y++) for(x=0;x<cols;x++){
+      var i = y*cols+x, h = hs[i], d = Math.min(1,Math.sqrt((x-ccx)*(x-ccx)+((y-ccy)*ASPECT)*((y-ccy)*ASPECT))/maxd), t;
+      switch(revMode){
+        case 0: t = y/rows*0.7+h*0.3; break;
+        case 1: t = y/rows*0.85+h*0.15; break;
+        case 2: t = (1-y/rows)*0.85+h*0.15; break;
+        case 3: t = d*0.85+h*0.15; break;
+        case 4: t = x/cols*0.85+h*0.15; break;
+        case 5: t = rnd(x*3.7+1.3)*0.55 + y/rows*0.45; break;
+        case 6: t = i/N*0.98; break;
+        case 7: t = y/rows*0.97; break;
+        case 8: t = h; break;
+        default: t = d*0.5+h*0.5;
+      }
+      thr[i] = t;
+    }
+  }
+  function setReveal(m, sp){ revMode = m; revSpeed = sp; computeTh(); restart(); }
+
+  function rnd(n){ var q = Math.sin(n*12.9898)*43758.5453; return q-Math.floor(q); }
+  function colorMode(){ return theme===4 && pal && ci; }
+
+  function buildAtlas(){
+    var codeMode = style==='code';
+    GL = codeMode ? ' '+AL : RAMP; TI = codeMode ? TIERS_C : TIERS_A;
+    P = colorMode() ? pal.length : 1;
+    var gw = Math.ceil(cw)+2, gh = Math.ceil(ch)+2;
+    var key = [gw,gh,theme,codeMode,P,colorMode()?pal.join(''):''].join('|');
+    atlas && (atlas.gw=gw, atlas.gh=gh);
+    if(key===atlasKey && atlas) return;      // wahi atlas dobara use hota hai: slider smooth rehte hain
+    atlasKey = key;
+    var n = GL.length, gws = Math.ceil(gw*S), ghs = Math.ceil(gh*S);
+    atlas = document.createElement('canvas');
+    atlas.width = gws*n; atlas.height = ghs*TI.length*P;
+    var a = atlas.getContext('2d');
+    a.font = 'bold ' + (cw/0.6*0.95*S) + 'px "SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace';
+    a.textAlign = 'center'; a.textBaseline = 'middle';
+    for(var c=0;c<P;c++){
+      a.fillStyle = colorMode() ? pal[c] : COLORS[theme];
+      for(var t=0;t<TI.length;t++){
+        a.globalAlpha = TI[t];
+        for(var i=1;i<n;i++) a.fillText(GL[i], i*gws+gws/2, (t*P+c)*ghs+ghs/2);
+      }
+    }
+    atlas.gw = gw; atlas.gh = gh; atlas.gws = gws; atlas.ghs = ghs;
+  }
+  function layout(){
+    dpr = Math.min(window.devicePixelRatio||1, 1.75);
+    W = canvas.width  = Math.round(innerWidth*dpr);
+    H = canvas.height = Math.round(innerHeight*dpr);
+    if(!v) return;
+    cw = Math.min(W/cols, H/(rows*ASPECT))*0.98; ch = cw*ASPECT;
+    offX = (W-cw*cols)/2; offY = (H-ch*rows)/2;
+    buildAtlas();
+  }
+  function setData(d, keepTime){
+    cols = d.cols; rows = d.rows; theme = d.theme||0; style = d.style||'code';
+    wall = !!d.wall && style==='code';
+    follow = d.follow==null ? 0.6 : d.follow;
+    var bin = atob(d.b64), N = cols*rows, i, x, y;
+    v = new Uint8Array(N);
+    for(i=0;i<N;i++) v[i] = bin.charCodeAt(i);
+    pal = d.pal || null; ci = null;
+    if(d.ci){ var cb = atob(d.ci); ci = new Uint8Array(N); for(i=0;i<N;i++) ci[i] = cb.charCodeAt(i); }
+    hs = new Float32Array(N); hs2 = new Float32Array(N); gidx = new Uint8Array(N);
+    var cnt = 0, sp = 0;
+    for(y=0;y<rows;y++) for(x=0;x<cols;x++){
+      var n = (x*374761393 + y*668265263)|0;
+      n = ((n^(n>>13))*1274126177)|0;
+      i = y*cols+x;
+      hs[i] = ((n^(n>>16))>>>0)/4294967295;
+      hs2[i] = rnd(x*91.7+y*13.3);
+      // code ek line mein aage badhta hai; har jagah ke liye agle kuch characters mein se pehla jo roshni ke hisaab se sahi mota ho
+      if(x===0) sp = (y*97)%CL;
+      var tn = Math.min(1, v[i]/255), want = dLo+(dHi-dLo)*Math.pow(tn,0.9), tol = (dHi-dLo)*0.22;
+      var bestG = -1, fbG = 1, fbD = 9, fbP = sp;
+      for(var kk=0;kk<12;kk++){
+        var pp = (sp+kk)%CL, gg = amap[CODE_TEXT[pp]], dd = Math.abs(dens[gg]-want);
+        if(dd<=tol){ bestG = gg; sp = pp+1; break; }
+        if(dd<fbD){ fbD = dd; fbG = gg; fbP = pp; }
+      }
+      if(bestG<0){ bestG = fbG; sp = fbP+1; }
+      gidx[i] = bestG;
+      if(wall || v[i]>=22) cnt++;
+    }
+    act = new Uint32Array(cnt); ax = new Uint16Array(cnt); ay = new Uint16Array(cnt);
+    var j = 0;
+    for(y=0;y<rows;y++) for(x=0;x<cols;x++){ i=y*cols+x; if(wall || v[i]>=22){ act[j]=i; ax[j]=x; ay[j]=y; j++; } }
+    wHead = new Float32Array(rows);
+    for(y=0;y<rows;y++){ var u = Math.min(1,Math.max(0,(y/rows-0.42)/0.38)); wHead[y] = 1-u*u*(3-2*u); }
+    rowShift = new Float32Array(rows);
+    ripples = []; queue = [];
+    computeTh();
+    if(!keepTime) t0 = performance.now();
+    layout();
+  }
+  function setTheme(i){ theme=i; if(v) buildAtlas(); }
+  function setFollow(f){ follow=f; }
+  function restart(){ t0 = performance.now(); ripples = []; queue = []; }
+  function box(){ return {x:offX, y:offY, w:cols*cw, h:rows*ch, W:W, H:H}; }
+  function setOnFrame(fn){ onFrame = fn; }
+
+  function frame(now){
+    requestAnimationFrame(frame);
+    if(now-last<minGap) return;
+    var dt = Math.min(0.05, (now-last)/1000 || 0.016); last = now;
+    var c0 = performance.now();
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.fillStyle = '#050505'; ctx.fillRect(0,0,W,H);
+    if(!v) return;
+    var t = (now-t0)/1000, rev = t/(REV[revMode][0]/revSpeed), ks = REV[revMode][1], x, y;
+
+    // 1) Cursor / ungli. Koi chhu nahi raha to "ghost cursor" khud ghoomta hai
+    var idle = (now-ptr.lastMove) > 2500, tgx = ptr.x, tgy = ptr.y, gw8 = 1;
+    if(idle && t>3){
+      var gt = t*0.35; gw8 = 0.55;
+      tgx = innerWidth*(0.5+0.2*Math.sin(gt*1.3)+0.09*Math.sin(gt*2.9));
+      tgy = innerHeight*(0.42+0.18*Math.cos(gt*1.1)+0.07*Math.sin(gt*3.1));
+      var gk = Math.floor(t/6);
+      if(gk!==lastGhostRipple){ lastGhostRipple = gk; queue.push({x:tgx, y:tgy}); }
+    }
+    var kp = 1-Math.exp(-dt*16);
+    ptr.sx += (tgx-ptr.sx)*kp; ptr.sy += (tgy-ptr.sy)*kp;
+    var mv = Math.abs(ptr.sx-ptr.psx)+Math.abs(ptr.sy-ptr.psy); ptr.psx=ptr.sx; ptr.psy=ptr.sy;
+    ptr.spd = ptr.spd*0.85 + Math.min(60,mv)*0.15;
+    var str = 0.55 + Math.min(1,ptr.spd/22)*0.9;
+
+    // 2) Head follow: do stage easing, isliye bahut smooth
+    var onS = ptr.sx>-5000;
+    var txn = onS ? Math.max(-1,Math.min(1,(ptr.sx/innerWidth)*2-1))*gw8 : 0;
+    var tyn = onS ? Math.max(-1,Math.min(1,(ptr.sy/innerHeight)*2-1))*gw8 : 0;
+    var k1 = 1-Math.exp(-dt*3.4), k2 = 1-Math.exp(-dt*6.5);
+    h1.x += (txn-h1.x)*k1; h1.y += (tyn-h1.y)*k1;
+    h2.x += (h1.x-h2.x)*k2; h2.y += (h1.y-h2.y)*k2;
+    var hx = h2.x*follow, hy = h2.y*follow;
+    var sx0 = h2.x*W*0.004, sy0 = h2.y*H*0.003;
+    ctx.setTransform(1,0,0,1,sx0,sy0);
+    var pcx = ((ptr.sx*dpr-sx0)-offX)/cw, pcy = ((ptr.sy*dpr-sy0)-offY)/ch;
+    while(queue.length){ var q0 = queue.shift(); ripples.push({cx:((q0.x*dpr-sx0)-offX)/cw, cy:((q0.y*dpr-sy0)-offY)/ch, t:t}); }
+    while(ripples.length && t-ripples[0].t>2.6) ripples.shift();
+    if(ripples.length>4) ripples.splice(0,ripples.length-4);
+
+    // 3) Kabhi kabhi glitch burst
+    var glitch = t>3.5 && (t%6)<0.28;
+    if(glitch){
+      var tk = Math.floor(t*30);
+      for(y=0;y<rows;y++){ var rh = rnd(Math.floor(y/4)*7.1+tk); rowShift[y] = rh>0.66 ? (rh-0.83)*cols*0.1*cw : 0; }
+    }
+
+    var codeMode = style==='code';
+    var R = Math.max(8, cols*0.085), R2 = R*R*ASPECT*ASPECT;
+    var sweep = ((t*0.14)%1.5)-0.25, cm = colorMode();
+    var n = GL.length-1, gw = atlas.gw, gh = atlas.gh, gws = atlas.gws, ghs = atlas.ghs;
+    var ox = offX-(gw-cw)/2, oy = offY-(gh-ch)/2, scat = cw*cols*0.06;
+    var headAmp = cw*cols*0.03, leanK = ch*0.07, pivY = rows*0.62;
+    var rl = ripples.length, cnt = act.length;
+    for(var j=0;j<cnt;j++){
+      var i = act[j]; x = ax[j]; y = ay[j];
+      var b0 = v[i], h = hs[i], h2r = hs2[i];
+      var k = (rev*1.35-thr[i])*ks;
+      if(k<=0) continue;
+      var xx = ox + x*cw, yy = oy + y*ch;
+
+      // reveal ke dauran cell kahan se aata hai (har tarike ka apna andaaz)
+      var sc = 1-Math.min(1,k); sc = sc*sc;
+      var dx = 0, dy = 0, fl = 0, rmv, vx, vy, vd;
+      switch(revMode){
+        case 0: dx = Math.cos(h*6.283)*(0.4+h2r)*scat*sc; dy = Math.sin(h*6.283)*(0.4+h2r)*scat*sc; break;
+        case 1: dy = -scat*0.7*sc; break;
+        case 2: dy = scat*0.7*sc; break;
+        case 3: case 9:
+          vx = x-cols/2; vy = (y-rows*0.4)*ASPECT; vd = Math.sqrt(vx*vx+vy*vy)+0.01; rmv = scat*(revMode===9?3:1.2)*sc;
+          dx = vx/vd*rmv; dy = vy/vd*rmv/ASPECT; break;
+        case 4: dx = -scat*1.3*sc; break;
+        case 5: dy = -scat*1.8*sc; fl = k<1 ? (1-k)*0.7 : 0; break;
+        case 6: fl = k<1 ? (1-k)*0.9 : 0; break;
+        case 7: fl = k<1 ? (1-k)*0.9 : 0; dx = (rnd(y*1.3+Math.floor(t*30))-0.5)*cw*6*sc; break;
+        default: dx = Math.cos(h*6.283)*(0.2+h2r)*scat*0.3*sc; dy = Math.sin(h*6.283)*(0.2+h2r)*scat*0.3*sc;
+      }
+      if(glitch) dx += rowShift[y];
+
+      var bn = b0<22 ? 0.1 : b0/255, b = bn;
+      b *= 0.94+0.06*Math.sin(t*1.7+x*0.3+y*0.2+h*6.28);
+      var sd = x/cols-sweep; b += 0.22*Math.exp(-sd*sd*260)*bn + fl;
+
+      var wh = wHead[y];
+      dx += hx*(headAmp*(0.75+0.5*bn) + (pivY-y)*leanK)*wh + hx*(bn-0.35)*cw*1.2;
+      dy += hy*headAmp*0.55*wh*(0.8+0.4*bn);
+
+      var scr = false;
+      var px = x-pcx, py = (y-pcy)*ASPECT, d2 = px*px+py*py;
+      if(d2<R2){
+        var d = Math.sqrt(d2), f = 1-d/R; f = f*f*(3-2*f)*str; var iv = 1/(d+0.01);
+        b += f*0.45;
+        dx += px*iv*f*cw*2.4 + Math.sin(y*0.9+t*14)*f*cw*1.8;
+        dy += py*iv*f*cw*1.4;
+        if(h2r > 1-f*0.45) scr = true;
+      }
+      for(var q=0;q<rl;q++){
+        var rp = ripples[q], age = t-rp.t, rx = x-rp.cx, ry = (y-rp.cy)*ASPECT, rd = Math.sqrt(rx*rx+ry*ry);
+        var uu = (rd-age*cols*0.45)/(cols*0.03+2), amp = Math.exp(-uu*uu)*Math.exp(-age*1.1);
+        if(amp>0.02){ var ri = 1/(rd+0.01); dx += rx*ri*amp*cw*3.4; dy += ry*ri*amp*cw*2.2; b += amp*0.6; }
+      }
+      var s = Math.sin(t*2.2+h*40), lv, tier;
+      if(codeMode){
+        // glyph = code ka character (position se tay), roshni = alpha tier
+        lv = gidx[i];
+        if(scr) lv = 1+Math.floor(rnd(i+Math.floor(t*18))*n);
+        tier = Math.min(7, Math.max(0, Math.floor(Math.pow(Math.min(1,b),0.8)*8)));   // roshni = 8 alpha levels
+        if(k<1) tier = Math.max(0, tier-Math.floor((1-k)*4));
+        if(tier===0 && !(wall && b0<22)) continue;
+      } else {
+        lv = Math.round(b*n + (s>0.86?1:(s<-0.86?-1:0)));
+        if(scr) lv = 1+Math.floor(rnd(i+Math.floor(t*18))*n);
+        if(lv<1) continue; if(lv>n) lv=n;
+        var a = Math.min(1,k) * (0.35+Math.min(1.3,b)*0.9);
+        if(a<0.12) continue;
+        tier = a>0.82?3:(a>0.58?2:(a>0.32?1:0));
+      }
+      var rowI = cm ? tier*P+ci[i] : tier;
+      ctx.drawImage(atlas, lv*gws, rowI*ghs, gws, ghs, Math.round(xx+dx), Math.round(yy+dy), gw, gh);
+    }
+    if(onFrame) onFrame(now);
+    costEma = costEma*0.9 + (performance.now()-c0)*0.1;
+    if(costEma>13) minGap = 28; else if(costEma<8) minGap = 0;
+  }
+  function touch(e, down){
+    ptr.x = e.clientX; ptr.y = e.clientY; ptr.lastMove = performance.now();
+    if(down) queue.push({x:e.clientX, y:e.clientY});
+  }
+  canvas.addEventListener('pointermove', function(e){ touch(e,false); });
+  canvas.addEventListener('pointerdown', function(e){ touch(e,true); });
+  addEventListener('pointerup',   function(e){ if(e.pointerType!=='mouse'){ ptr.x=-1e4; ptr.y=-1e4; ptr.lastMove=performance.now(); } });
+  canvas.addEventListener('pointerleave',function(){ ptr.x=-1e4; ptr.y=-1e4; ptr.lastMove=performance.now()-2000; });
+  addEventListener('resize', layout);
+  layout(); requestAnimationFrame(frame);
+  return {setData:setData, setTheme:setTheme, setFollow:setFollow, restart:restart, box:box, setOnFrame:setOnFrame, setReveal:setReveal};
+}
+
+/* ===========================================================
+   MAKER UI + VIDEO RECORD
+   =========================================================== */
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var A = 1.8; // engine ke ASPECT ke barabar
+  var engine = createPortrait($('c'));
+  var bmp = null, current = null, theme = 0, style = 'code', pending = false, replay = true, palRGB = null, palHex = null;
+
+  function smooth(a,b,x){ x=Math.min(1,Math.max(0,(x-a)/(b-a))); return x*x*(3-2*x); }
+
+  // ---------- photo -> tone data ----------
+  function blur(src,w,h,r){
+    var tmp = new Float32Array(w*h), out = new Float32Array(w*h), x, y, s, k;
+    for(y=0;y<h;y++){
+      s=0; for(k=-r;k<=r;k++) s+=src[y*w+Math.min(w-1,Math.max(0,k))];
+      for(x=0;x<w;x++){ tmp[y*w+x]=s/(2*r+1); s+=src[y*w+Math.min(w-1,x+r+1)]-src[y*w+Math.max(0,x-r)]; }
+    }
+    for(x=0;x<w;x++){
+      s=0; for(k=-r;k<=r;k++) s+=tmp[Math.min(h-1,Math.max(0,k))*w+x];
+      for(y=0;y<h;y++){ out[y*w+x]=s/(2*r+1); s+=tmp[Math.min(h-1,y+r+1)*w+x]-tmp[Math.max(0,y-r)*w+x]; }
+    }
+    return out;
+  }
+  function vivid(r,g,b){
+    var f = 255/Math.max(r,g,b,1); r*=f; g*=f; b*=f; var gy=(r+g+b)/3;
+    return [Math.min(255,Math.max(0,gy+(r-gy)*1.2)), Math.min(255,Math.max(0,gy+(g-gy)*1.2)), Math.min(255,Math.max(0,gy+(b-gy)*1.2))];
+  }
+  // Photo ke asli rang: 24 rang ka palette, poori photo se ek hi baar banta hai
+  function makePalette(){
+    var T = 96, c = document.createElement('canvas'); c.width = c.height = T;
+    var g = c.getContext('2d',{willReadFrequently:true}); g.drawImage(bmp,0,0,T,T);
+    var d = g.getImageData(0,0,T,T).data, N = T*T, P = 24, pts = [], i, k, it;
+    for(i=0;i<N;i++) pts.push(vivid(d[i*4],d[i*4+1],d[i*4+2]));
+    var cen = []; for(k=0;k<P;k++) cen.push(pts[Math.floor((k+0.5)*N/P)].slice());
+    for(it=0;it<7;it++){
+      var sum = cen.map(function(){return [0,0,0,0];});
+      for(i=0;i<N;i++){
+        var bi=0, bd=1e12, p=pts[i];
+        for(k=0;k<P;k++){ var dr=p[0]-cen[k][0], dg=p[1]-cen[k][1], db=p[2]-cen[k][2], dd=dr*dr+dg*dg+db*db; if(dd<bd){bd=dd;bi=k;} }
+        sum[bi][0]+=p[0]; sum[bi][1]+=p[1]; sum[bi][2]+=p[2]; sum[bi][3]++;
+      }
+      for(k=0;k<P;k++) if(sum[k][3]) cen[k]=[sum[k][0]/sum[k][3],sum[k][1]/sum[k][3],sum[k][2]/sum[k][3]];
+    }
+    palRGB = cen;
+    palHex = cen.map(function(q){ return '#'+q.map(function(v){ v=Math.round(v); return (v<16?'0':'')+v.toString(16); }).join(''); });
+  }
+
+  function toData(){
+    var cols = +$('detail').value;
+    var zoom = +$('zoom').value/100, panX = +$('px').value/100, panY = +$('py').value/100;
+    var sw = bmp.width/zoom, sh = bmp.height/zoom;
+    var sx = (bmp.width-sw)*(0.5+panX/2), sy = (bmp.height-sh)*(0.5+panY/2);
+    var rows = Math.max(10, Math.round(cols*sh/sw/A));
+    var big = document.createElement('canvas'); big.width = cols*3; big.height = rows*3;
+    var gb = big.getContext('2d'); gb.imageSmoothingQuality='high';
+    gb.drawImage(bmp,sx,sy,sw,sh,0,0,big.width,big.height);
+    var c = document.createElement('canvas'); c.width = cols; c.height = rows;
+    var g = c.getContext('2d',{willReadFrequently:true}); g.imageSmoothingQuality='high';
+    g.drawImage(big,0,0,cols,rows);
+    var px = g.getImageData(0,0,cols,rows).data, N = cols*rows, L = new Float32Array(N), hist = new Array(256).fill(0), i;
+    for(i=0;i<N;i++){
+      var l = (0.299*px[i*4]+0.587*px[i*4+1]+0.114*px[i*4+2])/255;
+      L[i]=l; hist[Math.min(255,Math.floor(l*255))]++;
+    }
+    function pct(p){ var s=0,t=p*N; for(var k=0;k<256;k++){ s+=hist[k]; if(s>=t) return k/255; } return 1; }
+    var lo = pct(0.02), hi = Math.max(lo+0.05, pct(0.995));
+    var G = new Float32Array(N);
+    for(i=0;i<N;i++) G[i] = Math.min(1,Math.max(0,(L[i]-lo)/(hi-lo)));
+
+    var m = +$('sharp').value/100, cn = +$('contrast').value/100, vig = +$('vig').value/100, inv = $('invert').checked;
+    var r = Math.max(2, Math.round(cols/28));
+    var B = blur(blur(G,cols,rows,r),cols,rows,r);
+    var D = new Float32Array(N); for(i=0;i<N;i++) D[i]=Math.abs(G[i]-B[i]);
+    var V = blur(blur(D,cols,rows,r*2),cols,rows,r*2);
+    var T = new Float32Array(N), out = new Uint8Array(N), y, x;
+    for(y=0;y<rows;y++) for(x=0;x<cols;x++){
+      i = y*cols+x;
+      var loc = Math.min(1,Math.max(0, 0.5 + (G[i]-B[i])/(3*V[i]+0.03)*0.5));
+      var t = (1-m)*G[i] + m*loc;
+      t = t*(1-cn) + smooth(0.2,0.8,t)*cn;
+      t = Math.pow(t, style==='code' ? 1.1 : 1.4);
+      if(inv) t = 1-t;
+      var nx=(x/cols-0.5)*2, ny=(y/rows-0.45)*2, rr=Math.sqrt(nx*nx+ny*ny);
+      T[i] = Math.min(1,Math.max(0, t*(1-vig*smooth(0.6,1.1,rr))));
+    }
+    // ASCII style: Floyd-Steinberg dithering (4 levels, crisp dots). Code style: smooth tone
+    for(y=0;y<rows;y++) for(x=0;x<cols;x++){
+      i = y*cols+x;
+      if(style==='code'){ out[i] = Math.round(T[i]*255); continue; }
+      var old = T[i], q = Math.round(old*3)/3, e = old-q;
+      out[i] = Math.round(q*255);
+      if(x+1<cols) T[i+1] += e*7/16;
+      if(y+1<rows){
+        if(x>0) T[i+cols-1] += e*3/16;
+        T[i+cols] += e*5/16;
+        if(x+1<cols) T[i+cols+1] += e*1/16;
+      }
+    }
+    var s=''; for(i=0;i<N;i++) s+=String.fromCharCode(out[i]);
+    var res = {cols:cols, rows:rows, b64:btoa(s), theme:theme, style:style, wall:$('wall').checked, follow:+$('follow').value/100};
+    if(theme===4){
+      if(!palRGB) makePalette();
+      var cs = '';
+      for(i=0;i<N;i++){
+        var vv = vivid(px[i*4],px[i*4+1],px[i*4+2]), bi=0, bd=1e12;
+        for(var k=0;k<palRGB.length;k++){
+          var dr=vv[0]-palRGB[k][0], dg=vv[1]-palRGB[k][1], db=vv[2]-palRGB[k][2], dd=dr*dr+dg*dg+db*db;
+          if(dd<bd){bd=dd;bi=k;}
+        }
+        cs += String.fromCharCode(bi);
+      }
+      res.pal = palHex; res.ci = btoa(cs);
+    }
+    return res;
+  }
+  function refresh(){
+    if(!bmp || pending) return; pending = true;
+    requestAnimationFrame(function(){
+      pending = false; current = toData(); engine.setData(current, !replay); replay = false;
+    });
+  }
+
+  // ---------- photo load ----------
+  function load(file){
+    if(!file) return;
+    var done = function(b){
+      bmp = b; replay = true; palRGB = null;
+      var sc = document.createElement('canvas'); sc.width = sc.height = 24;
+      var sg = sc.getContext('2d',{willReadFrequently:true}); sg.drawImage(b,0,0,24,24);
+      var sp = sg.getImageData(0,0,24,24).data, sum = 0, cnt = 0;
+      for(var yy=0;yy<24;yy++) for(var xx=0;xx<24;xx++){
+        if(xx>2 && xx<21 && yy>2 && yy<21) continue;
+        var q=(yy*24+xx)*4; sum += (0.299*sp[q]+0.587*sp[q+1]+0.114*sp[q+2])/255; cnt++;
+      }
+      $('invert').checked = (sum/cnt) > 0.55;      // bright background ho to invert apne aap
+      $('intro').style.opacity = 0; setTimeout(function(){ $('intro').style.display='none'; },500);
+      document.body.classList.add('ready');
+      if(!document.body.classList.contains('seen')){ document.body.classList.add('seen','open'); }
+      refresh();
+    };
+    if(window.createImageBitmap){
+      createImageBitmap(file,{imageOrientation:'from-image'}).then(done).catch(function(){ viaImg(file,done); });
+    } else viaImg(file,done);
+  }
+  function viaImg(file,done){
+    var im = new Image(); im.onload=function(){ done(im); URL.revokeObjectURL(im.src); };
+    im.src = URL.createObjectURL(file);
+  }
+  $('file').addEventListener('change', function(e){ load(e.target.files[0]); });
+  $('file2').addEventListener('change', function(e){ load(e.target.files[0]); });
+
+  // ---------- controls ----------
+  [['zoom','o0',function(v){return (v/100).toFixed(1);}],['detail','o1'],['contrast','o2'],['vig','o3'],
+   ['sharp','o4'],['py','o5'],['px','o6']].forEach(function(p){
+    $(p[0]).addEventListener('input', function(){ $(p[1]).textContent = p[2]?p[2](this.value):this.value; refresh(); });
+  });
+  $('invert').addEventListener('change', refresh);
+  function applyReveal(){ engine.setReveal(+$('rmode').value, +$('rspeed').value/100); }
+  $('rmode').addEventListener('change', applyReveal);
+  $('rspeed').addEventListener('input', function(){ $('o8').textContent = this.value; });
+  $('rspeed').addEventListener('change', applyReveal);
+  $('replay').addEventListener('click', function(){ engine.restart(); });
+  $('wall').addEventListener('change', refresh);
+  $('follow').addEventListener('input', function(){
+    $('o7').textContent = this.value; engine.setFollow(this.value/100); if(current) current.follow = this.value/100;
+  });
+  [].forEach.call(document.querySelectorAll('.dot'), function(b){
+    b.addEventListener('click', function(){
+      theme = +b.dataset.i;
+      if(theme===4){ refresh(); }
+      else { engine.setTheme(theme); if(current){ current.theme = theme; } }
+      [].forEach.call(document.querySelectorAll('.dot'), function(d){ d.classList.toggle('on', d===b); });
+    });
+  });
+  [].forEach.call(document.querySelectorAll('#style button'), function(b){
+    b.addEventListener('click', function(){
+      style = b.dataset.s;
+      [].forEach.call(document.querySelectorAll('#style button'), function(d){ d.classList.toggle('on', d===b); });
+      refresh();
+    });
+  });
+
+  // settings: chhota gear button + minimize; slider pakadte hi panel halka ho jata hai
+  function setOpen(o){ document.body.classList.toggle('open', o); }
+  $('gear').addEventListener('click', function(){ setOpen(true); });
+  $('close').addEventListener('click', function(){ setOpen(false); });
+  var panel = $('panel');
+  panel.addEventListener('pointerdown', function(e){ if(e.target.type==='range') panel.classList.add('ghost'); });
+  ['pointerup','pointercancel'].forEach(function(ev){ addEventListener(ev, function(){ panel.classList.remove('ghost'); }); });
+
+  // ---------- video record ----------
+  var rc = null, rctx = null, mr = null, chunks = [], recTimer = null, recMime = '', lastBlob = null, lastUrl = null, recFmt = 'v', recStart = 0, recSec = 15, lastDraw = 0;
+  function pickMime(){
+    if(!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return null;
+    var c = ['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
+    for(var i=0;i<c.length;i++) if(MediaRecorder.isTypeSupported(c[i])) return c[i];
+    return '';
+  }
+  function setupRecCanvas(fmt){
+    rc = document.createElement('canvas');
+    if(fmt==='v'){ rc.width = 1080; rc.height = 1920; }
+    else if(fmt==='q'){ rc.width = 1080; rc.height = 1080; }
+    else { var bx = engine.box(), k = Math.min(1, 1920/Math.max(bx.W,bx.H)); rc.width = Math.round(bx.W*k/2)*2; rc.height = Math.round(bx.H*k/2)*2; }
+    rctx = rc.getContext('2d');
+  }
+  function composeFrame(now){
+    if(now-lastDraw<30) return; lastDraw = now;
+    var bx = engine.box(), src = $('c'), sx, sy, sw, sh;
+    rctx.fillStyle = '#050505'; rctx.fillRect(0,0,rc.width,rc.height);
+    if(recFmt==='f'){ sx=0; sy=0; sw=bx.W; sh=bx.H; }
+    else {
+      var ar = rc.width/rc.height, cx = bx.x+bx.w/2, cy = bx.y+bx.h/2;
+      sw = Math.max(bx.w*1.1, bx.h*1.06*ar); sh = sw/ar; sx = cx-sw/2; sy = cy-sh/2;   // poora portrait fit
+    }
+    var k = rc.width/sw, ix0 = Math.max(0,sx), iy0 = Math.max(0,sy), ix1 = Math.min(bx.W,sx+sw), iy1 = Math.min(bx.H,sy+sh);
+    if(ix1<=ix0 || iy1<=iy0) return;
+    rctx.drawImage(src, ix0,iy0,ix1-ix0,iy1-iy0, (ix0-sx)*k,(iy0-sy)*k,(ix1-ix0)*k,(iy1-iy0)*k);
+  }
+  function fmtTime(s){ s=Math.max(0,Math.round(s)); return Math.floor(s/60)+':'+(s%60<10?'0':'')+(s%60); }
+
+  function startRecord(){
+    if(!current){ return; }
+    var mime = pickMime();
+    if(mime===null){ alert('Is browser mein video record nahi ho sakta. Chrome use karo.'); return; }
+    recFmt = $('rfmt').value; recSec = +$('rsec').value; recMime = mime;
+    setOpen(false); document.body.classList.add('rec');
+    var cnt = $('count'), n = 3; cnt.style.display = 'flex'; cnt.textContent = n;
+    var iv = setInterval(function(){
+      n--; if(n>0){ cnt.textContent = n; return; }
+      clearInterval(iv); cnt.style.display = 'none'; begin();
+    }, 1000);
+  }
+  function begin(){
+    setupRecCanvas(recFmt); chunks = [];
+    engine.restart();                       // animation shuru se: particles assemble hote hue record honge
+    engine.setOnFrame(composeFrame);
+    var stream = rc.captureStream(30);
+    var opts = {videoBitsPerSecond: 9000000}; if(recMime) opts.mimeType = recMime;
+    try { mr = new MediaRecorder(stream, opts); } catch(e){ mr = new MediaRecorder(stream); }
+    mr.ondataavailable = function(e){ if(e.data && e.data.size) chunks.push(e.data); };
+    mr.onstop = finish;
+    mr.start(500);
+    recStart = performance.now();
+    document.body.classList.add('recording');
+    recTimer = setInterval(function(){
+      var el = (performance.now()-recStart)/1000;
+      $('rect').textContent = fmtTime(el)+' / '+fmtTime(recSec);
+      if(el>=recSec) stopRecord();
+    }, 200);
+  }
+  function stopRecord(){
+    if(recTimer){ clearInterval(recTimer); recTimer = null; }
+    if(mr && mr.state!=='inactive') mr.stop();
+  }
+  function finish(){
+    engine.setOnFrame(null);
+    document.body.classList.remove('recording','rec');
+    var type = (mr && mr.mimeType) || recMime || 'video/webm';
+    lastBlob = new Blob(chunks, {type:type});
+    if(lastUrl) URL.revokeObjectURL(lastUrl);
+    lastUrl = URL.createObjectURL(lastBlob);
+    var ext = type.indexOf('mp4')>=0 ? 'mp4' : 'webm';
+    $('pv').src = lastUrl; $('pv').play && $('pv').play().catch(function(){});
+    $('doneinfo').textContent = ext==='mp4'
+      ? 'MP4 video taiyaar hai. Save karke Instagram ya WhatsApp par daal sakti ho.'
+      : 'Video WEBM format mein bani hai. Instagram ko MP4 chahiye hota hai, to wahan upload na ho to mujhe bata dena, main convert karne ka tarika bata dunga.';
+    $('save').dataset.ext = ext;
+    $('share').style.display = (navigator.canShare && navigator.canShare({files:[new File([lastBlob],'x.'+ext,{type:type})]})) ? '' : 'none';
+    document.body.classList.add('finished');
+  }
+  $('recbtn').addEventListener('click', startRecord);
+  $('recstop').addEventListener('click', stopRecord);
+  $('save').addEventListener('click', function(){
+    if(!lastUrl) return;
+    var a = document.createElement('a'); a.href = lastUrl; a.download = 'living-portrait.'+this.dataset.ext;
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+  $('share').addEventListener('click', function(){
+    var ext = $('save').dataset.ext, f = new File([lastBlob],'living-portrait.'+ext,{type:lastBlob.type});
+    navigator.share({files:[f], title:'Living Code Portrait'}).catch(function(){});
+  });
+  $('back').addEventListener('click', function(){ $('pv').pause(); document.body.classList.remove('finished'); });
+  $('again').addEventListener('click', function(){ $('pv').pause(); document.body.classList.remove('finished'); startRecord(); });
+})();
+</script>
+</body>
+</html>
