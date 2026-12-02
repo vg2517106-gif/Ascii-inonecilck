@@ -3,7 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Living Code Portrait</title>
+<title>Living Code Portrait – Photo ko code se bani live portrait mein badlo | Vikas Gurjar</title>
+<meta name="description" content="Free online tool: turn your photo into a living portrait made of code words or ASCII art. Pick a reveal style, colours, and record a video for Reels. Made by Vikas Gurjar (@Vicky__7821).">
+<meta name="keywords" content="code portrait, ASCII art portrait, photo to code art, ASCII photo maker, living portrait, photo to ASCII, Vikas Gurjar, Vicky__7821">
+<meta name="author" content="Vikas Gurjar">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<link rel="canonical" href="https://vg2517106-gif.github.io/Ascii-inonecilck/">
+<meta property="og:url" content="https://vg2517106-gif.github.io/Ascii-inonecilck/">
+<meta name="theme-color" content="#050505">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Living Code Portrait">
+<meta property="og:title" content="Living Code Portrait – turn your photo into live code art">
+<meta property="og:description" content="Upload a photo and watch it build itself out of code words or ASCII. Record it as a video. Made by Vikas Gurjar.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Living Code Portrait">
+<meta name="twitter:description" content="Turn your photo into a living portrait made of code. Made by Vikas Gurjar.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23050505'/%3E%3Ctext x='32' y='43' font-family='monospace' font-size='30' font-weight='bold' fill='%23f2f6ff' text-anchor='middle'%3E%7B%2F%7D%3C/text%3E%3C/svg%3E">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebApplication","name":"Living Code Portrait",
+ "applicationCategory":"MultimediaApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript",
+ "description":"Turn your photo into a living portrait made of code words or ASCII art, with reveal animations, colours and video recording.",
+ "author":{"@type":"Person","name":"Vikas Gurjar","sameAs":["https://www.instagram.com/Vicky__7821"]},
+ "offers":{"@type":"Offer","price":"0","priceCurrency":"INR"}}
+</script>
 <style>
   :root{--fg:#eef2ff;--mut:#9aa3b8;--line:rgba(255,255,255,.16);--bg:#050505}
   html,body{margin:0;height:100%;background:var(--bg);overflow:hidden}
@@ -64,6 +86,19 @@
   .revcard select{flex:1;min-width:0}
   .note{color:var(--mut);font-size:.74rem;line-height:1.4}
 
+  /* love */
+  #love{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));
+    width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:rgba(14,14,20,.7);color:#fff;
+    font-size:26px;line-height:1;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(10px);
+    cursor:pointer;z-index:6;transition:transform .15s}
+  #love:active{transform:scale(.9)}
+  #love.on{color:#ff4d6d;border-color:rgba(255,77,109,.5)}
+  body.rec #love,body.finished #love{display:none}
+  .hf{position:fixed;z-index:7;pointer-events:none;font-size:22px;color:#ff4d6d;text-shadow:0 0 12px rgba(255,77,109,.6);
+    animation:hfly 1.5s ease-out forwards;will-change:transform,opacity}
+  @keyframes hfly{0%{transform:translate(0,0) scale(.4);opacity:0}15%{opacity:1}
+    100%{transform:translate(var(--dx),-170px) scale(var(--sc));opacity:0}}
+
   /* recording */
   #count{position:fixed;inset:0;display:none;align-items:center;justify-content:center;font-size:30vmin;font-weight:700;
     color:rgba(255,255,255,.9);z-index:8;pointer-events:none}
@@ -88,7 +123,7 @@
 
 <div id="intro">
   <h1>Living Code Portrait</h1>
-  <p>Apni photo choose karo. Wo code ke words se bani, jhilmilati portrait ban jayegi.</p>
+  <p>Apni photo choose karo. Wo code ke words ya ASCII se bani, jhilmilati live portrait ban jayegi. Free photo-to-code-art maker.</p>
   <label class="pick">📷 Apni photo choose karo<input type="file" id="file" accept="image/*"></label>
   <p style="font-size:.8rem">Photo tumhare device par hi rehti hai, kahin upload nahi hoti.</p>
   <div class="credit">
@@ -101,6 +136,7 @@
   </div>
 </div>
 
+<button id="love" aria-label="Love" title="Love this">♡</button>
 <button id="gear" aria-label="Settings">⚙</button>
 
 <div id="panel">
@@ -718,6 +754,32 @@ function createPortrait(canvas){
   var panel = $('panel');
   panel.addEventListener('pointerdown', function(e){ if(e.target.type==='range') panel.classList.add('ghost'); });
   ['pointerup','pointercancel'].forEach(function(ev){ addEventListener(ev, function(){ panel.classList.remove('ghost'); }); });
+
+  // ---------- love button + double-tap ----------
+  var LKEY = 'lcp-love';
+  function loved(){ try{ return localStorage.getItem(LKEY)==='1'; }catch(e){ return false; } }
+  function setLoved(){ $('love').classList.add('on'); $('love').textContent = '♥'; try{ localStorage.setItem(LKEY,'1'); }catch(e){} }
+  if(loved()) setLoved();
+  function burst(x, y, n){
+    var cols = ['#ff4d6d','#ff7096','#ff9ccf','#ff5f6d'];
+    for(var i=0;i<n;i++){
+      var h = document.createElement('span'); h.className = 'hf'; h.textContent = '♥';
+      h.style.left = (x+(Math.random()-0.5)*40)+'px'; h.style.top = (y+(Math.random()-0.5)*20)+'px';
+      h.style.setProperty('--dx', ((Math.random()-0.5)*120)+'px'); h.style.setProperty('--sc', (0.8+Math.random()*0.9).toFixed(2));
+      h.style.color = cols[i%cols.length]; h.style.animationDelay = (i*0.05)+'s';
+      document.body.appendChild(h); setTimeout(function(el){ el.remove(); }.bind(null,h), 1900);
+    }
+  }
+  $('love').addEventListener('click', function(){
+    var r = this.getBoundingClientRect(); setLoved(); burst(r.left+r.width/2, r.top, 9);
+  });
+  var lastTap = {t:0,x:0,y:0};
+  $('c').addEventListener('pointerdown', function(e){
+    var now = performance.now();
+    if(now-lastTap.t<320 && Math.abs(e.clientX-lastTap.x)<50 && Math.abs(e.clientY-lastTap.y)<50){
+      setLoved(); burst(e.clientX, e.clientY, 10); lastTap.t = 0;      // double tap = love
+    } else lastTap = {t:now, x:e.clientX, y:e.clientY};
+  });
 
   // ---------- video record ----------
   var rc = null, rctx = null, mr = null, chunks = [], recTimer = null, recMime = '', lastBlob = null, lastUrl = null, recFmt = 'v', recStart = 0, recSec = 15, lastDraw = 0;
